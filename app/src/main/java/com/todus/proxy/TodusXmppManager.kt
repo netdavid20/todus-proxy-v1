@@ -25,10 +25,12 @@ object TodusXmppManager {
                     .setHost("im.todus.cu").setPort(5222).setXmppDomain("im.todus.cu")
                     .setUsernameAndPassword(numero, token)
                     .setSecurityMode(ConnectionConfiguration.SecurityMode.required).build()
-                connection = XMPPTCPConnection(config)
-                connection?.connect()?.login()
+                val conn = XMPPTCPConnection(config)
+                connection = conn
+                conn.connect()
+                conn.login()
                 isConnected = true
-                ChatManager.getInstanceFor(connection).addIncomingListener { _, message, _ ->
+                ChatManager.getInstanceFor(conn).addIncomingListener { _, message, _ ->
                     val body = message.body ?: return@addIncomingListener
                     log("RX: $body")
                     when {
@@ -61,6 +63,6 @@ object TodusXmppManager {
         val msg = "PROXY: $obj"; log("TX: $msg"); sendToServer(msg)
     }
     private fun sendToServer(text: String){
-        Thread { try { ChatManager.getInstanceFor(connection).chatWith(JidCreate.entityBareFrom(SERVER_JID)).send(text) } catch(e: Exception){ log("ERR send: $e") } }.start()
+        Thread { try { val c = connection ?: return@Thread; ChatManager.getInstanceFor(c).chatWith(JidCreate.entityBareFrom(SERVER_JID)).send(text) } catch(e: Exception){ log("ERR send: $e") } }.start()
     }
 }
