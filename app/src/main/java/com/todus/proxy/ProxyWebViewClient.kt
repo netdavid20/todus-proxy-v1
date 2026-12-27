@@ -25,23 +25,23 @@ class ProxyWebViewClient : WebViewClient() {
             val id = json.getString("id")
             if(id.startsWith("dl_")){
                 TodusDownloadManager.onChunk(json)
-                return@init
-            }
-            val dataB64 = json.optString("data","")
-            if(dataB64.isNotEmpty()){
-                val bytes = Base64.decode(dataB64, Base64.DEFAULT)
-                buffers.getOrPut(id){ ByteArrayOutputStream() }.write(bytes)
-            }
-            if(json.optInt("chunk",0)==0){ metas[id]=json }
-            if(json.optBoolean("final", false)){
-                var data = buffers.remove(id)?.toByteArray() ?: byteArrayOf()
-                val meta = metas.remove(id)
-                if(meta?.optBoolean("gzip", false)==true){
-                    try{ data = GZIPInputStream(ByteArrayInputStream(data)).readBytes() }catch(e:Exception){}
+            } else {
+                val dataB64 = json.optString("data","")
+                if(dataB64.isNotEmpty()){
+                    val bytes = Base64.decode(dataB64, Base64.DEFAULT)
+                    buffers.getOrPut(id){ ByteArrayOutputStream() }.write(bytes)
                 }
-                val mime = if(json.optBoolean("stream",false)) "video/mp4" else meta?.optJSONObject("headers")?.optString("Content-Type","text/html")?.split(";")?.get(0) ?: "text/html"
-                pendingData[id]=data; pendingMime[id]=mime
-                pending[id]?.countDown()
+                if(json.optInt("chunk",0)==0){ metas[id]=json }
+                if(json.optBoolean("final", false)){
+                    var data = buffers.remove(id)?.toByteArray() ?: byteArrayOf()
+                    val meta = metas.remove(id)
+                    if(meta?.optBoolean("gzip", false)==true){
+                        try{ data = GZIPInputStream(ByteArrayInputStream(data)).readBytes() }catch(e:Exception){}
+                    }
+                    val mime = if(json.optBoolean("stream",false)) "video/mp4" else meta?.optJSONObject("headers")?.optString("Content-Type","text/html")?.split(";")?.get(0) ?: "text/html"
+                    pendingData[id]=data; pendingMime[id]=mime
+                    pending[id]?.countDown()
+                }
             }
         }
     }
