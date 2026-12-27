@@ -11,6 +11,7 @@ object TodusDownloadManager {
     private val offsets = ConcurrentHashMap<String, Long>()
     private val files = ConcurrentHashMap<String, File>()
     private val activeUrls = mutableListOf<String>()
+    val pendingDownloads = ConcurrentHashMap<String, String>()
     fun startDownload(context: Context, url: String, fileName: String) {
         val cleanName = if(fileName.isEmpty()) "descarga_${System.currentTimeMillis()}.bin" else fileName
         val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
@@ -39,32 +40,29 @@ object TodusDownloadManager {
         TodusXmppManager.sendProxy(id, url, "bytes=$start-$end")
         pendingDownloads[id] = url
     }
-    companion object {
-        val pendingDownloads = ConcurrentHashMap<String, String>()
-        fun onChunk(json: JSONObject) {
-            val id = json.getString("id")
-            val url = pendingDownloads[id] ?: return
-            val dataB64 = json.optString("data","")
-            if(dataB64.isNotEmpty()){
-                val bytes = Base64.decode(dataB64, Base64.DEFAULT)
-                val file = files[url] ?: return
-                val raf = RandomAccessFile(file, "rw")
-                val offset = offsets[url] ?: 0L
-                raf.seek(offset)
-                raf.write(bytes)
-                raf.close()
-                offsets[url] = offset + bytes.size
-            }
-            if(json.optBoolean("final", false)){
-                pendingDownloads.remove(id)
-                TodusXmppManager.log("DOWNLOAD FIN: ${files[url]?.name} guardado en Descargas")
-            } else {
-                val nextStart = offsets[url] ?: 0L
-                val end = nextStart + 800000
-                val nid = "dl_${System.currentTimeMillis()}_${nextStart}"
-                TodusXmppManager.sendProxy(nid, url, "bytes=$nextStart-$end")
-                pendingDownloads[nid] = url
-            }
+    fun onChunk(json: JSONObject) {
+        val id = json.getString("id")
+        val url = pendingDownloads[id] ?: return
+        val dataB64 = json.optString("data","")
+        if(dataB64.isNotEmpty()){
+            val bytes = Base64.decode(dataB64, Base64.DEFAULT)
+            val file = files[url] ?: return
+            val raf = RandomAccessFile(file, "rw")
+            val offset = offsets[url] ?: 0L
+            raf.seek(offset)
+            raf.write(bytes)
+            raf.close()
+            offsets[url] = offset + bytes.size
+        }
+        if(json.optBoolean("final", false)){
+            pendingDownloads.remove(id)
+            TodusXmppManager.log("DOWNLOAD FIN: ${files[url]?.name} guardado en Descargas")
+        } else {
+            val nextStart = offsets[url] ?: 0L
+            val end = nextStart + 800000
+            val nid = "dl_${System.currentTimeMillis()}_${nextStart}"
+            TodusXmppManager.sendProxy(nid, url, "bytes=$nextStart-$end")
+            pendingDownloads[nid] = url
         }
     }
 }
